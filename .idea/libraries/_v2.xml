@@ -1,0 +1,10 @@
+<component name="libraryTable">
+  <library name="@v2">
+    <CLASSES>
+      <root url="jar://$PROJECT_DIR$/.gomodcache/cache/download/modernc.org/sqlite/@v/v1.64.0.zip!/" />
+      <root url="jar://$PROJECT_DIR$/.gomodcache/cache/download/modernc.org/sqlite/@v/v1.34.5.zip!/" />
+    </CLASSES>
+    <JAVADOC />
+    <SOURCES />
+  </library>
+</component>

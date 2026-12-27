@@ -1,0 +1,94 @@
+name: Redeploy Codespace
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  redeploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build epassh client
+        run: go build -trimpath -o /tmp/epassh ./cmd/epassh
+
+      - name: Forward Codespace SSH port and redeploy via ePassh
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          EPASSH_TOKEN: ${{ secrets.EPASSH_TOKEN }}
+          CODESPACE_NAME: ${{ vars.CODESPACE_NAME }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "GH_TOKEN secret (with codespace scope) is required to forward the Codespace port."
+            exit 1
+          fi
+
+          if [ -z "$CODESPACE_NAME" ]; then
+            CODESPACE_NAME=$(gh codespace list --json name,state -q '.[] | select(.state=="Available") | .name' | head -n1)
+          fi
+          if [ -z "$CODESPACE_NAME" ]; then
+            echo "No Available Codespace found. Open/start your Codespace first."
+            exit 1
+          fi
+          echo "Using Codespace: $CODESPACE_NAME"
+
+          gh codespace ports forward 2222:2223 -c "$CODESPACE_NAME" >/tmp/gh-forward.log 2>&1 &
+          FWD_PID=$!
+          trap 'kill "$FWD_PID" 2>/dev/null || true' EXIT
+
+          READY=0
+          for i in $(seq 1 30); do
+            if (echo >/dev/tcp/127.0.0.1/2223) 2>/dev/null; then
+              READY=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$READY" -ne 1 ]; then
+            echo "Port 2223 did not open. gh codespace ports forward output:"
+            cat /tmp/gh-forward.log || true
+            exit 1
+          fi
+
+          REMOTE_CMD="set -euo pipefail
+          cd /workspaces/EpaSShDev
+          git pull --ff-only \"https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git\" main
+          CUR_URL=\$(grep -E '^EPASSH_PUBLIC_URL=' .env | head -n1 | cut -d= -f2- | tr -d '\r\"'\''' || true)
+          if [ -n \"\$CUR_URL\" ] && curl -sf \"\$CUR_URL/healthz\" >/dev/null 2>&1; then
+            echo \"Keeping active gateway: \$CUR_URL\"
+            sudo epassh-server restart
+          else
+            pkill -x cloudflared || true
+            nohup cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8443 >/tmp/epassh-tunnel.log 2>&1 &
+            URL=\"\"
+            for i in \$(seq 1 30); do
+              URL=\$(grep -oE \"https://[a-z0-9-]+\\.trycloudflare\\.com\" /tmp/epassh-tunnel.log | tail -n1 || true)
+              [ -n \"\$URL\" ] && break
+              sleep 1
+            done
+            [ -n \"\$URL\" ] || { echo \"Timed out waiting for trycloudflare URL\"; exit 1; }
+            if grep -q \"^EPASSH_PUBLIC_URL=\" .env; then
+              sed -i \"s|^EPASSH_PUBLIC_URL=.*|EPASSH_PUBLIC_URL=\$URL|\" .env
+            else
+              printf \"\nEPASSH_PUBLIC_URL=%s\n\" \"\$URL\" >> .env
+            fi
+            sudo epassh-server restart
+            echo \"Updated tunnel EPASSH_PUBLIC_URL=\$URL\"
+          fi"
+
+          if ! /tmp/epassh --login --logout -o StrictHostKeyChecking=no -p 2223 codespace@127.0.0.1 "$REMOTE_CMD"; then
+            echo ""
+            echo "ePassh login or remote redeploy failed. Check logs above or run locally:"
+            echo "  epassh --login --logout -p 2223 codespace@127.0.0.1"
+            exit 1
+          fi

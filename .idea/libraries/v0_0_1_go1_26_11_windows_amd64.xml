@@ -1,0 +1,9 @@
+<component name="libraryTable">
+  <library name="v0.0.1-go1.26.11.windows-amd64">
+    <CLASSES>
+      <root url="jar://$PROJECT_DIR$/.gomodcache/cache/download/golang.org/toolchain/@v/v0.0.1-go1.26.11.windows-amd64.zip!/" />
+    </CLASSES>
+    <JAVADOC />
+    <SOURCES />
+  </library>
+</component>

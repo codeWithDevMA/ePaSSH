@@ -1,0 +1,10 @@
+<component name="libraryTable">
+  <library name="fips140">
+    <CLASSES>
+      <root url="jar://$PROJECT_DIR$/.gomodcache/golang.org/toolchain@v0.0.1-go1.26.11.windows-amd64/lib/fips140/v1.26.0.zip!/" />
+      <root url="jar://$PROJECT_DIR$/.gomodcache/golang.org/toolchain@v0.0.1-go1.26.11.windows-amd64/lib/fips140/v1.0.0-c2097c7c.zip!/" />
+    </CLASSES>
+    <JAVADOC />
+    <SOURCES />
+  </library>
+</component>

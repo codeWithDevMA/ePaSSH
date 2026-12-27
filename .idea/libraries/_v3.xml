@@ -1,0 +1,10 @@
+<component name="libraryTable">
+  <library name="@v3">
+    <CLASSES>
+      <root url="jar://$PROJECT_DIR$/.gomodcache/cache/download/golang.org/x/term/@v/v0.48.0.zip!/" />
+      <root url="jar://$PROJECT_DIR$/.gomodcache/cache/download/golang.org/x/term/@v/v0.39.0.zip!/" />
+    </CLASSES>
+    <JAVADOC />
+    <SOURCES />
+  </library>
+</component>
